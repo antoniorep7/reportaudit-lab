@@ -189,13 +189,42 @@ Declara `not_affected` para GHSA-2g68-c3qc-8985 en `pkg:pypi/werkzeug@3.0.1` con
     propia publicación, que es lo que pasó con Trivy en 2026: si se compromete el proceso de release,
     el binario malicioso y su suma publicada coinciden. Para eso hacen falta firmas y procedencia
     verificables (lo que se hace en la Parte R).
-11. (Se responde en el bloque final, Parte O.)
-12. (Se responde en el bloque final, Parte P.)
-13. (Se responde en el bloque final, Parte Q.)
-14. (Se responde en el bloque final, Parte R.)
-15. (Se responde en el bloque final, Parte R.)
-16. (Se responde en el bloque final, Parte S.)
-17. (Se responde en el bloque final, Parte T.)
+11. Porque en la Parte M las credenciales salieron del código y se leen del entorno, así que
+    `gitleaks dir app` no encuentra nada; pero el commit de importación `eebdf61` sigue en el historial
+    con los dos valores y `gitleaks git .` los encuentra (con mi regla, las dos; con las reglas por
+    defecto, solo la API key). Lo que cierra el riesgo es haberlas rotado en el proveedor: los valores
+    del historial ya no sirven. Borrarlas del código, o incluso reescribir el historial, no basta
+    porque el repositorio es público y pueden estar copiadas en clones, forks y cachés.
+12. Porque en la Parte G las dependencias aún eran vulnerables: pip-audit habría estado en rojo y
+    ningún PR (ni siquiera el de Semgrep o el de dependencias) se habría podido fusionar. El trinquete
+    consiste en llevar primero el sistema al nivel deseado y después prohibir retroceder: en mi
+    repositorio corregí el código (#20) y las dependencias (#21), y solo entonces añadí pip-audit y
+    Gitleaks (#24) y los hice obligatorios. El PR #28 demuestra que ahora un retroceso no entra.
+13. Una alerta de Dependabot informa y propone un PR, pero no impide fusionar nada. El check
+    obligatorio `SCA - pip-audit` es una puerta: si un PR introduce una dependencia con una
+    vulnerabilidad conocida, el check falla y la protección de main no deja fusionar. Además, en mi
+    caso Dependabot no llegó a generar alertas, mientras que pip-audit sí paró el PR #28.
+14. Demuestra que `reportaudit-1.0.0.tar.gz` lo construyó el workflow
+    `.github/workflows/publicar-version.yml` de mi repositorio, desde la etiqueta `v1.0.0`, y que
+    nadie lo ha modificado después (la firma Sigstore está ligada a su huella). No demuestra que el
+    código sea seguro ni que el workflow no esté comprometido. `SHA256SUMS` no basta porque un atacante
+    que sustituya el paquete en la Release o en un espejo puede sustituir también las huellas; la
+    firma de procedencia no la puede falsificar.
+15. Un Issue es público: la vulnerabilidad quedaría expuesta a cualquiera antes de que exista el
+    parche. El canal privado (Report a vulnerability) permite que solo el responsable y el
+    investigador vean el informe, lo traten en un borrador de aviso y acuerden la fecha de
+    publicación. SECURITY.md es el contrato: dice dónde informar, qué versiones tienen soporte y hasta
+    cuándo, en qué plazos se responde y que no habrá acciones legales contra quien actúe de buena fe.
+16. No. Maintained = 0 solo significa que el repositorio tiene menos de 90 días; no dice nada de
+    vulnerabilidades ni de la calidad del código. Enseña que una métrica hay que leerla con su
+    explicación: un 0 puede ser ruido de contexto y un 10 no garantiza seguridad real (Scorecard mide
+    prácticas, no ausencia de fallos). Lo más útil para elegir una dependencia me parece Code-Review o
+    Vulnerabilities; lo más engañoso sin contexto, Maintained o Pinned-Dependencies.
+17. En la B5 de la Práctica 2 imaginé evidencias como «se usa análisis estático», «se genera un
+    SBOM» o «hay política de divulgación». Ahora existen y se pueden comprobar sin fiarse de mí: checks
+    obligatorios en cada PR, SBOM atestado en la Release v1.0.0, SECURITY.md con período de soporte,
+    canal privado y un borrador de aviso. Siguen sin existir la evaluación de riesgos, la documentación
+    técnica del Anexo VII, la declaración UE de conformidad y el marcado CE.
 
 ---
 
@@ -205,54 +234,85 @@ Declara `not_affected` para GHSA-2g68-c3qc-8985 en `pkg:pypi/werkzeug@3.0.1` con
 
 | Escaneo | Comando | N.º de hallazgos | Commit(s) donde aparecen |
 |---|---|---|---|
-| Código actual, reglas por defecto | `gitleaks dir app` | | |
-| Historial, reglas por defecto | `gitleaks git .` | | |
-| Historial, con regla propia | `gitleaks git . -c .gitleaks.toml` | | |
-| Historial, tras .gitleaksignore | `gitleaks git . -c .gitleaks.toml` | | |
+| Código actual, reglas por defecto | `gitleaks dir app` | 0 (no leaks found) | — |
+| Historial, reglas por defecto | `gitleaks git .` | 1 (`generic-api-key`, solo la API key; la contraseña SMTP no la ve) | `eebdf61` (importación), línea 21 |
+| Historial, con regla propia | `gitleaks git . -c .gitleaks.toml` | 2 (`reportaudit-hardcoded-credential`, líneas 21 y 22) | `eebdf61` (importación) |
+| Historial, tras .gitleaksignore | `gitleaks git . -c .gitleaks.toml` | 0 (no leaks found) | — |
 
-¿Por qué el código actual está limpio y el historial no? ¿Qué medida de la Parte M cierra el riesgo
-y cuál no lo cierra?
+El código actual está limpio porque en la Parte M las credenciales pasaron a leerse del entorno, pero
+el commit de importación sigue en el historial con los dos valores, y cualquiera puede verlos con
+`git log -p`. Lo que cierra el riesgo es la rotación de las dos credenciales en el proveedor (lo
+declaramos en el PR #20): los valores viejos ya no sirven. Borrar las líneas no lo cierra, solo evita
+que sigan en la versión actual. La baseline (`.gitleaksignore`) registra esos dos hallazgos concretos
+como conocidos y resueltos; la regla sigue activa, así que cualquier credencial nueva haría fallar el
+análisis.
 
 ### P. Puertas obligatorias en main
 
 | Check | ¿Exigido en main? | Resultado en el PR de prueba (test/puerta-sca) |
 |---|---|---|
-| SAST - SonarQube Cloud | | |
-| SAST - CodeQL | | |
-| SCA - pip-audit | | |
-| Secretos - Gitleaks | | |
+| SAST - SonarQube Cloud | Sí | Verde |
+| SAST - CodeQL | Sí | Verde |
+| SCA - pip-audit | Sí | **Rojo**: werkzeug 3.0.1 con sus avisos (PYSEC/GHSA) y la versión que los corrige |
+| Secretos - Gitleaks | Sí | Verde |
+
+El PR de prueba (#28) se cerró sin fusionar y se borró la rama. Tuve que fijar también `flask==3.0.0` en la rama de prueba: con
+flask 3.1.3 el lockfile no se podía resolver con werkzeug 3.0.1 y pip-audit fallaba por el conflicto,
+no por las vulnerabilidades. Push protection y Secret
+Protection están activados; en Security → Secret scanning no hay alertas, porque las credenciales de
+ReportAudit no tienen el formato de ningún proveedor.
 
 ### Q. Divulgación coordinada (simulacro)
 
-- Informe recibido de (usuario de GitHub):
-- Identificador del borrador de aviso (GHSA-…):
-- Severidad y vector CVSS:
-- CWE:
-- Versiones afectadas / versión corregida:
+- Informe recibido de (usuario de GitHub): antoniorep17 (mi cuenta secundaria, haciendo de investigador)
+- Identificador del borrador de aviso (GHSA-…): GHSA-xxwx-hq56-h8f2 (borrador privado, sin CVE y sin publicar)
+- Severidad y vector CVSS: High, 7.5 — `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`
+- CWE: CWE-89 (SQL Injection)
+- Versiones afectadas / versión corregida: `reportaudit` (pip) < 1.0.0 / 1.0.0
 
 ### R. Versión 1.0.0 verificable
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
-| Huellas SHA-256 | `sha256sum -c SHA256SUMS` | |
-| Procedencia (SLSA) | `gh attestation verify reportaudit-1.0.0.tar.gz --repo …` | |
-| SBOM atestado | `gh attestation verify … --predicate-type https://cyclonedx.org/bom` | |
-| Archivo alterado | `gh attestation verify alterado.tar.gz --repo …` | |
+| Huellas SHA-256 | `sha256sum -c SHA256SUMS` | OK para `reportaudit-1.0.0.tar.gz` y `reportaudit-sbom.cdx.json` |
+| Procedencia (SLSA) | `gh attestation verify reportaudit-1.0.0.tar.gz --repo antoniorep7/reportaudit-lab` | Verification succeeded: firmado por `.github/workflows/publicar-version.yml` en `refs/tags/v1.0.0` |
+| SBOM atestado | `gh attestation verify reportaudit-1.0.0.tar.gz --repo antoniorep7/reportaudit-lab --predicate-type https://cyclonedx.org/bom` | Verification succeeded (predicado `https://cyclonedx.org/bom`) |
+| Archivo alterado | `gh attestation verify alterado.tar.gz --repo antoniorep7/reportaudit-lab` | Falla: huella distinta (`84155d3d…` frente a `d8e45489…`) y HTTP 404, no existe ninguna atestación para ella |
+
+Las huellas detectan una descarga incompleta o un archivo cambiado, pero no si el atacante cambia
+también `SHA256SUMS`. La procedencia firmada detecta cualquier archivo que no haya producido mi
+workflow desde mi repositorio y esa etiqueta, aunque se cambien las huellas. El SBOM atestado demuestra
+que ese SBOM describe exactamente ese paquete. Ninguna de las tres detecta un fallo que ya estuviera en
+el código o en el workflow antes de construir: eso lo cubren los checks de cada PR y la revisión.
 
 ### S. Madurez (OpenSSF Scorecard)
 
+Puntuación global: **6.9 / 10** (análisis del 2026-11-29, Scorecard v5.5.0, commit `a81d7e3`).
+
 | Check | Puntuación (0–10) | Qué la explica |
 |---|---|---|
-| Puntuación global | | |
-| | | |
-| | | |
-| | | |
-| | | |
-| | | |
+| Puntuación global | 6.9 | Media ponderada de los checks que se pudieron calcular |
+| Maintained | 0 | El repositorio tiene menos de 90 días: Scorecard no puede medir actividad sostenida |
+| Pinned-Dependencies | 0 | Las acciones se fijan por etiqueta (`@v6`), no por hash de commit (reto S.3, opcional, no hecho) |
+| License | 0 | El repositorio no tiene archivo de licencia |
+| Contributors | 0 | Solo contribuye una persona, sin organizaciones detrás |
+| CII-Best-Practices | 0 | No se ha solicitado la insignia de buenas prácticas de la OpenSSF |
+
+Otros resultados: Security-Policy 10 (SECURITY.md), Token-Permissions 10, Dangerous-Workflow 10,
+Dependency-Update-Tool 10 (Dependabot), Vulnerabilities 10, Code-Review 9 (12 de 13 cambios
+aprobados: solo cuenta en contra el commit de importación), SAST 9 y CI-Tests 9.
+Branch-Protection sale sin datos (-1) porque con reglas clásicas Scorecard necesita un token de
+administrador. Signed-Releases también sale sin datos (-1): el análisis se ejecutó al fusionar el
+PR de Scorecard, un minuto antes de publicar v1.0.0; en la siguiente ejecución (semanal o manual)
+debería reconocer los `.sigstore.json` de la Release.
 
 ### T. Expediente de evidencias
 
-Ver `docs/cra/expediente-evidencias.md`.
+Ver [`docs/cra/expediente-evidencias.md`](cra/expediente-evidencias.md).
 
-Compara el expediente con tu respuesta B5 de la Práctica 2: ¿qué evidencia imaginaste que ahora
-existe de verdad, y cuál sigue sin existir?
+En la B5 de la Práctica 2 relacioné en teoría los requisitos del Anexo I con prácticas como «usar
+análisis estático», «generar un SBOM» o «tener una política de divulgación». Ahora esas evidencias
+existen de verdad y cualquiera puede comprobarlas: checks en cada PR, SBOM atestado en la Release,
+SECURITY.md con período de soporte, canal privado y un borrador de aviso. Lo que sigue sin existir es
+lo documental: la evaluación de riesgos, la documentación técnica completa del Anexo VII, la
+declaración UE de conformidad y el marcado CE.
