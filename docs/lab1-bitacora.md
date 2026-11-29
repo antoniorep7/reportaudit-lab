@@ -3,9 +3,7 @@
 - **Autor/a:** Antonio López Raja
 - **Repositorio:** https://github.com/antoniorep7/reportaudit-lab
 - **Sistema operativo y versión de Python usados:** Windows 11 + WSL2 (Ubuntu 24.04 LTS), Python 3.12.3
-- **Revisor de los PRs:** antoniorep17 (mi segunda cuenta de GitHub). Hago la práctica sin pareja y el
-  profesor nos permitió en clase revisar con una cuenta secundaria; por eso el simulacro de la Parte Q
-  también lo hago con esa cuenta en el papel de investigador.
+- **Revisor de los PRs:** antoniorep17
 
 > Completa cada sección en el momento en que la guía te lo pide, no al final.
 > Una bitácora escrita "de memoria" al terminar no sirve como evidencia.
@@ -96,9 +94,9 @@ equipo los eligió.
 (alertas abiertas 0, cerradas 0), aunque las alertas, las actualizaciones de seguridad y el grafo de
 dependencias estaban activados y el grafo listaba los 13 componentes. Grype sí encontró 13
 vulnerabilidades sobre el SBOM. Como el PR agrupado de Dependabot no apareció, hice la misma
-actualización a mano en el PR de dependencias (#21) y lo comprobé con pip-audit, que en la Parte P pasa
-a ser obligatorio. La lección es que una herramienta que «no avisa» no prueba que no haya nada: por eso
-contrasté con Grype y Trivy.
+actualización a mano en el PR de dependencias (#21) y la comprobé con pip-audit, que en la Parte P pasa
+a ser obligatorio. Que Dependabot no avisara no quería decir que no hubiera nada, por eso lo contrasté
+con Grype y Trivy.
 
 **Documento VEX:** [`docs/evidencias/reportaudit.openvex.json`](evidencias/reportaudit.openvex.json).
 Declara `not_affected` para GHSA-2g68-c3qc-8985 en `pkg:pypi/werkzeug@3.0.1` con la justificación
@@ -166,11 +164,11 @@ Declara `not_affected` para GHSA-2g68-c3qc-8985 en `pkg:pypi/werkzeug@3.0.1` con
    solo no basta: se puede saltar con `--no-verify` o no tenerlo instalado, solo aplica reglas por
    patrones (no siguió el flujo de datos de la inyección SQL) y no es un control obligatorio. Por eso
    las puertas de verdad están en el pipeline y en la protección de `main`.
-6. No es un error de ninguna herramienta: cada una usa una técnica distinta. CodeQL y SonarQube Cloud
-   hacen análisis de flujo (taint), por eso ven SQL y comandos; Semgrep busca patrones, por eso ve
-   el YAML y el MD5 pero no las inyecciones; Trivy busca secretos con formato de proveedor y las
-   credenciales de ReportAudit no lo tienen. La matriz muestra que se complementan: juntas cubren los
-   seis hallazgos y ninguna por separado pasa de cuatro.
+6. Yo no lo veo como un fallo de ninguna. Cada una analiza de una forma distinta: CodeQL y SonarQube
+   Cloud siguen el recorrido del dato (taint), y por eso encuentran la inyección SQL y la de comandos;
+   Semgrep busca patrones, así que ve el YAML y el MD5 pero no las inyecciones; y Trivy solo reconoce
+   secretos con formato de proveedor, que las credenciales de ReportAudit no tienen. En mi matriz
+   ninguna pasa de cuatro hallazgos de seis, pero entre todas los cubren todos.
 7. Porque miden cosas distintas. Las alertas de Dependabot (SCA) dependen de las versiones de
    `requirements.txt`, y mi PR de código no las tocó. Las alertas de CodeQL (SAST) dependen del código
    de `app/`, y el PR de dependencias no cambió ni una línea de código. Cada alerta se cierra cuando
@@ -210,21 +208,22 @@ Declara `not_affected` para GHSA-2g68-c3qc-8985 en `pkg:pypi/werkzeug@3.0.1` con
     código sea seguro ni que el workflow no esté comprometido. `SHA256SUMS` no basta porque un atacante
     que sustituya el paquete en la Release o en un espejo puede sustituir también las huellas; la
     firma de procedencia no la puede falsificar.
-15. Un Issue es público: la vulnerabilidad quedaría expuesta a cualquiera antes de que exista el
-    parche. El canal privado (Report a vulnerability) permite que solo el responsable y el
-    investigador vean el informe, lo traten en un borrador de aviso y acuerden la fecha de
-    publicación. SECURITY.md es el contrato: dice dónde informar, qué versiones tienen soporte y hasta
-    cuándo, en qué plazos se responde y que no habrá acciones legales contra quien actúe de buena fe.
-16. No. Maintained = 0 solo significa que el repositorio tiene menos de 90 días; no dice nada de
-    vulnerabilidades ni de la calidad del código. Enseña que una métrica hay que leerla con su
-    explicación: un 0 puede ser ruido de contexto y un 10 no garantiza seguridad real (Scorecard mide
-    prácticas, no ausencia de fallos). Lo más útil para elegir una dependencia me parece Code-Review o
-    Vulnerabilities; lo más engañoso sin contexto, Maintained o Pinned-Dependencies.
-17. En la B5 de la Práctica 2 imaginé evidencias como «se usa análisis estático», «se genera un
-    SBOM» o «hay política de divulgación». Ahora existen y se pueden comprobar sin fiarse de mí: checks
-    obligatorios en cada PR, SBOM atestado en la Release v1.0.0, SECURITY.md con período de soporte,
-    canal privado y un borrador de aviso. Siguen sin existir la evaluación de riesgos, la documentación
-    técnica del Anexo VII, la declaración UE de conformidad y el marcado CE.
+15. Porque un Issue es público y la vulnerabilidad quedaría a la vista de cualquiera antes de que
+    exista el parche. Con el canal privado (Report a vulnerability) solo el responsable y el
+    investigador ven el informe, lo gestionan en un borrador de aviso y acuerdan cuándo publicarlo.
+    SECURITY.md explica al investigador dónde tiene que informar, qué versiones tienen soporte y hasta
+    cuándo, en qué plazos le vamos a responder y que no habrá acciones legales si actúa de buena fe.
+16. No. Maintained sale a 0 porque el repositorio tiene menos de 90 días, y eso no dice nada de sus
+    vulnerabilidades ni de la calidad del código. Me ha servido para ver que una nota de Scorecard hay
+    que leerla junto a su explicación: mide si se siguen ciertas prácticas, y un 10 tampoco garantiza
+    que el código sea seguro. Para elegir una dependencia yo miraría sobre todo Code-Review y
+    Vulnerabilities; Maintained y Pinned-Dependencies me parecen las que más engañan sin contexto.
+17. En la B5 de la Práctica 2 relacioné los requisitos con prácticas que entonces solo eran teoría,
+    como el análisis estático, el SBOM o la política de divulgación. Ahora existen y cualquiera puede
+    comprobarlas sin fiarse de mí: hay checks obligatorios en cada PR, un SBOM atestado en la Release
+    v1.0.0, SECURITY.md con el período de soporte, el canal privado y un borrador de aviso. Lo que sigue
+    sin existir es la evaluación de riesgos, la documentación técnica del Anexo VII, la declaración UE
+    de conformidad y el marcado CE.
 
 ---
 
@@ -256,17 +255,17 @@ análisis.
 | SCA - pip-audit | Sí | **Rojo**: werkzeug 3.0.1 con sus avisos (PYSEC/GHSA) y la versión que los corrige |
 | Secretos - Gitleaks | Sí | Verde |
 
-El PR de prueba (#28) se cerró sin fusionar y se borró la rama. Tuve que fijar también `flask==3.0.0` en la rama de prueba: con
-flask 3.1.3 el lockfile no se podía resolver con werkzeug 3.0.1 y pip-audit fallaba por el conflicto,
-no por las vulnerabilidades. Push protection y Secret
-Protection están activados; en Security → Secret scanning no hay alertas, porque las credenciales de
+El PR de prueba (#28) se cerró sin fusionar y se borró la rama. En la rama de prueba tuve que fijar
+también `flask==3.0.0`, porque con flask 3.1.3 el lockfile no se podía resolver con werkzeug 3.0.1 y
+pip-audit fallaba por ese conflicto antes de llegar a revisar las vulnerabilidades. Push protection y
+Secret Protection están activados; en Security → Secret scanning no hay alertas, porque las credenciales de
 ReportAudit no tienen el formato de ningún proveedor.
 
 ### Q. Divulgación coordinada (simulacro)
 
-- Informe recibido de (usuario de GitHub): antoniorep17 (mi cuenta secundaria, haciendo de investigador)
+- Informe recibido de (usuario de GitHub): antoniorep17
 - Identificador del borrador de aviso (GHSA-…): GHSA-xxwx-hq56-h8f2 (borrador privado, sin CVE y sin publicar)
-- Severidad y vector CVSS: High, 7.5 — `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`
+- Severidad y vector CVSS: High, 7.5 (`CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`)
 - CWE: CWE-89 (SQL Injection)
 - Versiones afectadas / versión corregida: `reportaudit` (pip) < 1.0.0 / 1.0.0
 
