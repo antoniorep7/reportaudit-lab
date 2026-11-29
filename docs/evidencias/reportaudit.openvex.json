@@ -1,0 +1,19 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/antoniorep7/reportaudit-lab/vex/2026-001",
+  "author": "Antonio López Raja <antoniorep7@gmail.com>",
+  "timestamp": "2026-11-29T17:35:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "GHSA-2g68-c3qc-8985",
+        "aliases": ["CVE-2024-34069"]
+      },
+      "products": [ { "@id": "pkg:pypi/werkzeug@3.0.1" } ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The vulnerability is in the Werkzeug interactive debugger, which can only be reached when the debugger is enabled. ReportAudit starts Flask with debug=False (app/servicio.py, line 64: app.run(host=\"127.0.0.1\", port=..., debug=False)) and never enables the debugger or the reloader in any other place, so the vulnerable code is never loaded. Werkzeug is still upgraded to a patched version through the Dependabot security update (defence in depth)."
+    }
+  ]
+}
